@@ -22,29 +22,48 @@ globalThis.fetch = async (_url, options) => {
   if (redis.mode === "failure") throw new Error("storage unavailable");
   const command = JSON.parse(options.body);
   let result = null;
+  const key = command[0] === "EVAL" ? command[3] : command[1];
   if (command[0] === "GET") {
-    result = redis.record;
+    result = key === "jbl:jctsl:session" ? redis.record : null;
   } else if (command[0] === "SET") {
-    redis.record = command[2];
+    if (key === "jbl:jctsl:session") {
+      redis.record = command[2];
+    }
     result = "OK";
   } else if (command[0] === "DEL") {
-    const existed = redis.record !== null;
-    redis.record = null;
-    result = Number(existed);
-  } else if (command[0] === "EVAL") {
-    const current = redis.record;
-    const expected = JSON.parse(command[4]);
-    let matches = current === command[4];
-    if (!matches && current && command[1].includes("cjson.decode")) {
-      try {
-        const parsed = JSON.parse(current);
-        matches =
-          parsed.authToken === expected.authToken &&
-          parsed.userId === expected.userId;
-      } catch {}
-    }
-    if (matches) {
+    if (key === "jbl:jctsl:session") {
+      const existed = redis.record !== null;
       redis.record = null;
+      result = Number(existed);
+    } else {
+      result = 1;
+    }
+  } else if (command[0] === "EVAL") {
+    const targetKey = command[3];
+    if (targetKey === "jbl:jctsl:session") {
+      if (command[1].includes("incomingV") || command[1].includes("stored.verifiedAt")) {
+        redis.record = command[4];
+        result = "OK";
+      } else {
+        const current = redis.record;
+        let matches = current === command[4];
+        if (!matches && current && command[1].includes("cjson.decode")) {
+          try {
+            const currentSession = JSON.parse(current);
+            const expectedSession = JSON.parse(command[4]);
+            matches =
+              currentSession.authToken === expectedSession.authToken &&
+              currentSession.userId === expectedSession.userId;
+          } catch {}
+        }
+        if (matches) {
+          redis.record = null;
+          result = 1;
+        } else {
+          result = 0;
+        }
+      }
+    } else {
       result = 1;
     }
   }
@@ -83,6 +102,7 @@ https.request = (options, callback) => {
 const {
   app,
   ensureAuthHeaders,
+  sessionManager,
 } = require("../server");
 
 async function withServer(run) {
@@ -111,6 +131,7 @@ async function getJson(baseUrl, route, headers = {}) {
 }
 
 test("Vercel missing Redis session initializes configured environment credentials and saves to Redis", async () => {
+  sessionManager.reset();
   redis.mode = "missing";
   redis.record = null;
   providerRequests.length = 0;
@@ -135,6 +156,7 @@ test("Vercel missing Redis session initializes configured environment credential
 });
 
 test("Vercel missing Redis session returns 401 when no environment credentials configured", async () => {
+  sessionManager.reset();
   redis.mode = "missing";
   redis.record = null;
   const oldToken = process.env.JCTSL_AUTH_TOKEN;
@@ -159,6 +181,7 @@ test("Vercel missing Redis session returns 401 when no environment credentials c
 });
 
 test("Vercel Redis read failure returns 503 instead of environment fallback", async () => {
+  sessionManager.reset();
   redis.mode = "failure";
   await withServer(async (baseUrl) => {
     const response = await getJson(baseUrl, "/api/auth/session");
@@ -171,6 +194,7 @@ test("Vercel Redis read failure returns 503 instead of environment fallback", as
 });
 
 test("Vercel valid Redis session is provider-verified and sent upstream", async () => {
+  sessionManager.reset();
   redis.mode = "available";
   redis.record = JSON.stringify({
     authToken: "test-redis-session",
@@ -194,6 +218,7 @@ test("Vercel valid Redis session is provider-verified and sent upstream", async 
 });
 
 test("Vercel logout cannot reactivate environment or inbound credentials", async () => {
+  sessionManager.reset();
   redis.mode = "available";
   redis.record = null;
 

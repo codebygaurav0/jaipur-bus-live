@@ -35,23 +35,49 @@ globalThis.fetch = async (url, options = {}) => {
       const existed = redisStorage.delete(key);
       result = existed ? 1 : 0;
     } else if (action === "EVAL") {
+      const script = key;
       const targetKey = args[1];
-      const expected = JSON.parse(args[2]);
-      const currentRaw = redisStorage.get(targetKey);
-      let match = false;
-      if (currentRaw) {
-        try {
-          const current = JSON.parse(currentRaw);
-          match =
-            current.authToken === expected.authToken &&
-            String(current.userId) === String(expected.userId);
-        } catch {}
-      }
-      if (match) {
-        redisStorage.delete(targetKey);
-        result = 1;
+      const payload = args[2];
+      if (script && (script.includes("incomingV") || script.includes("stored.verifiedAt"))) {
+        const currentRaw = redisStorage.get(targetKey);
+        if (!currentRaw) {
+          redisStorage.set(targetKey, payload);
+          result = "OK";
+        } else {
+          try {
+            const current = JSON.parse(currentRaw);
+            const incoming = JSON.parse(payload);
+            const curV = Number(current.verifiedAt) || 0;
+            const inV = Number(incoming.verifiedAt) || 0;
+            if (inV >= curV) {
+              redisStorage.set(targetKey, payload);
+              result = "OK";
+            } else {
+              result = 0;
+            }
+          } catch {
+            redisStorage.set(targetKey, payload);
+            result = "OK";
+          }
+        }
       } else {
-        result = 0;
+        let match = false;
+        const currentRaw = redisStorage.get(targetKey);
+        if (currentRaw) {
+          try {
+            const current = JSON.parse(currentRaw);
+            const expected = JSON.parse(payload);
+            match =
+              current.authToken === expected.authToken &&
+              String(current.userId) === String(expected.userId);
+          } catch {}
+        }
+        if (match) {
+          redisStorage.delete(targetKey);
+          result = 1;
+        } else {
+          result = 0;
+        }
       }
     }
     return {
@@ -254,6 +280,7 @@ test("2. Public visitor accessing /api/bus-stops and /api/routes without auth he
 });
 
 test("3. Redis session storage and retrieval uses only minimal jbl:jctsl:session key", async () => {
+  redisStorage.clear();
   const store = createRedisSessionStore({
     url: "https://redis.example.test",
     token: "test-upstash-token",
@@ -266,10 +293,15 @@ test("3. Redis session storage and retrieval uses only minimal jbl:jctsl:session
     extraSecretPII: "should-not-be-stored",
   });
 
-  const lastSet = redisCommands.find((c) => c[0] === "SET" && c[1] === "jbl:jctsl:session");
-  assert.ok(lastSet);
-  const storedJson = JSON.parse(lastSet[2]);
-  assert.deepEqual(storedJson, { authToken: "valid-token-abc", userId: "valid-user-123" });
+  const lastWrite = redisCommands.find(
+    (c) =>
+      (c[0] === "SET" && c[1] === "jbl:jctsl:session") ||
+      (c[0] === "EVAL" && c[3] === "jbl:jctsl:session")
+  );
+  assert.ok(lastWrite);
+  const storedJson = JSON.parse(lastWrite[0] === "EVAL" ? lastWrite[4] : lastWrite[2]);
+  assert.equal(storedJson.authToken, "valid-token-abc");
+  assert.equal(storedJson.userId, "valid-user-123");
   assert.equal(storedJson.extraSecretPII, undefined);
 
   const loaded = await store.load();
@@ -305,10 +337,15 @@ test("4. Telemetry snapshot caching in Redis uses jbl:telemetry:snapshot with 15
 });
 
 test("5. Serverless cold start restores session and telemetry from Redis", async () => {
+  sessionManager.reset();
   // Pre-seed Redis
   redisStorage.set(
     "jbl:jctsl:session",
-    JSON.stringify({ authToken: "persisted-token-xyz", userId: "persisted-user-999" })
+    JSON.stringify({
+      authToken: "persisted-token-xyz",
+      userId: "persisted-user-999",
+      verifiedAt: Date.now(),
+    })
   );
   redisStorage.set(
     "jbl:telemetry:snapshot",
@@ -340,8 +377,8 @@ test("5. Serverless cold start restores session and telemetry from Redis", async
 });
 
 test("6. Automatic initialization from environment variables when Redis session is missing", async () => {
-  redisStorage.delete("jbl:jctsl:session");
-  await sessionManager.invalidate();
+  redisStorage.clear();
+  sessionManager.reset();
 
   // Fresh cold start with missing session: initializes from process.env.JCTSL_AUTH_TOKEN
   const headers = await ensureAuthHeaders({});
@@ -456,6 +493,12 @@ test("10. Serverless on-demand fetching: serves cache within 15s and refreshes f
       speed: "22.0",
     },
   ];
+
+  await sessionManager.saveVerifiedSession({
+    authToken: "test-env-auth-token-secret-123",
+    userId: "test-env-user-secret-456",
+    verifiedAt: Date.now(),
+  });
 
   await withServer(async (baseUrl) => {
     // Force cache to be older than 15s

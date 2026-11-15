@@ -25,22 +25,49 @@ function createRedisMock() {
     } else if (command[0] === "DEL") {
       result = Number(values.delete(command[1]));
     } else if (command[0] === "EVAL") {
-      const current = values.get(command[3]);
-      let matches = current === command[4];
-      if (!matches && command[1].includes("cjson.decode") && current) {
-        try {
-          const currentSession = JSON.parse(current);
-          const expectedSession = JSON.parse(command[4]);
-          matches =
-            currentSession.authToken === expectedSession.authToken &&
-            String(currentSession.userId) === String(expectedSession.userId);
-        } catch {}
-      }
-      if (matches) {
-        values.delete(command[3]);
-        result = 1;
+      const script = command[1];
+      const targetKey = command[3];
+      const arg = command[4];
+      if (script.includes("incomingV") || script.includes("stored.verifiedAt")) {
+        const current = values.get(targetKey);
+        if (!current) {
+          values.set(targetKey, arg);
+          result = "OK";
+        } else {
+          try {
+            const curObj = JSON.parse(current);
+            const incObj = JSON.parse(arg);
+            const curV = Number(curObj.verifiedAt) || 0;
+            const inV = Number(incObj.verifiedAt) || 0;
+            if (inV >= curV) {
+              values.set(targetKey, arg);
+              result = "OK";
+            } else {
+              result = 0;
+            }
+          } catch {
+            values.set(targetKey, arg);
+            result = "OK";
+          }
+        }
       } else {
-        result = 0;
+        const current = values.get(targetKey);
+        let matches = current === arg;
+        if (!matches && script.includes("cjson.decode") && current) {
+          try {
+            const currentSession = JSON.parse(current);
+            const expectedSession = JSON.parse(arg);
+            matches =
+              currentSession.authToken === expectedSession.authToken &&
+              String(currentSession.userId) === String(expectedSession.userId);
+          } catch {}
+        }
+        if (matches) {
+          values.delete(targetKey);
+          result = 1;
+        } else {
+          result = 0;
+        }
       }
     } else {
       throw new Error("Unexpected Redis command");
@@ -69,14 +96,14 @@ test("Redis session reads return only validated auth fields", async () => {
   assert.deepEqual(await store.load(), { session: sessionA, invalid: false });
 });
 
-test("Redis session replacement uses SET with only authToken and userId", async () => {
+test("Redis session replacement uses atomic CAS EVAL with only authToken and userId", async () => {
   const redis = createRedisMock();
   const store = createStore(redis.fetchImpl);
   await store.save({ ...sessionA, profile: { name: "must not persist" } });
   await store.save(sessionB);
 
-  assert.equal(redis.requests[0].command[0], "SET");
-  assert.deepEqual(JSON.parse(redis.requests[0].command[2]), sessionA);
+  assert.equal(redis.requests[0].command[0], "EVAL");
+  assert.deepEqual(JSON.parse(redis.requests[0].command[4]), sessionA);
   assert.deepEqual(await store.load(), { session: sessionB, invalid: false });
   assert.equal(redis.requests.every((request) =>
     request.options.headers.Authorization === "Bearer test-redis-bearer"), true);

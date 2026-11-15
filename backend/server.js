@@ -165,16 +165,54 @@ function getSafeErrorCode(error, fallback = "UPSTREAM_ERROR") {
 }
 
 app.get("/api/health", (req, res) => {
+  const activeSession = sessionManager.getActiveSession();
+  const verifiedAt = activeSession?.verifiedAt;
+  const verifiedAtIso = Number.isFinite(verifiedAt) && verifiedAt > 0
+    ? new Date(verifiedAt).toISOString()
+    : null;
+  const verificationAgeSeconds = Number.isFinite(verifiedAt) && verifiedAt > 0
+    ? Math.max(0, Math.floor((Date.now() - verifiedAt) / 1000))
+    : null;
+  const summary = telemetryEngine.getSummary();
+  const lastUpdatedMs = summary.lastUpdated ? Date.parse(summary.lastUpdated) : 0;
+  const isFresh = Number.isFinite(lastUpdatedMs) && lastUpdatedMs > 0 && (Date.now() - lastUpdatedMs <= 15 * 60 * 1000);
+  const storeState = typeof sessionManager.getStoreState === "function"
+    ? sessionManager.getStoreState()
+    : { reachable: true, lastErrorCode: null };
+
   res.json({
     success: true,
     message: "JBL backend is working",
     hasActiveSession: sessionManager.hasActiveSession(),
+    hasRestoredSession: sessionManager.hasRestoredSession(),
+    sessionStoreReachable: storeState.reachable === true,
+    session: {
+      active: sessionManager.hasActiveSession(),
+      hasActiveSession: sessionManager.hasActiveSession(),
+      hasRestoredSession: sessionManager.hasRestoredSession(),
+      sessionStoreReachable: storeState.reachable === true,
+      storeState: {
+        reachable: storeState.reachable,
+        lastCheckedAt: storeState.lastCheckedAt,
+        lastErrorCode: storeState.lastErrorCode,
+      },
+      source: typeof sessionManager.getActiveSource === "function" ? sessionManager.getActiveSource() || "none" : "none",
+      verified: Boolean(sessionManager.hasActiveSession() && verificationAgeSeconds !== null && verificationAgeSeconds < 600),
+      verifiedAt: verifiedAtIso,
+      verificationAgeSeconds,
+      lastErrorCode: sessionManager.getLastValidationErrorCode(),
+    },
     upstream: {
       reachable: upstreamState.reachable,
       lastSuccessAt: upstreamState.lastSuccessAt,
       lastFailureAt: upstreamState.lastFailureAt,
       lastErrorCode: upstreamState.lastErrorCode,
       consecutiveFailures: upstreamState.consecutiveFailures,
+    },
+    telemetry: {
+      cachedVehicles: telemetryEngine.getLiveVehicles().length,
+      lastUpdated: summary.lastUpdated,
+      isFresh,
     },
     telemetryCacheSize: telemetryEngine.vehicleStore.size,
   });
@@ -310,6 +348,13 @@ function getSessionFailure(errorCode = sessionManager.getLastValidationErrorCode
       status: 503,
       code: "SESSION_STORE_UNAVAILABLE",
       message: "The server-side JCTSL session store is temporarily unavailable.",
+    };
+  }
+  if (errorCode === "SESSION_VALIDATION_BUSY") {
+    return {
+      status: 503,
+      code: "SESSION_VALIDATION_BUSY",
+      message: "Session verification is currently in progress on another instance.",
     };
   }
   return {
@@ -1160,7 +1205,7 @@ async function verifyRestoredJctslSession(candidate) {
   await persistTelemetrySnapshotSafely();
   lastLiveBusFetchTimestamp = Date.now();
   updateUpstreamSuccess();
-  return { success: true };
+  return { success: true, verifiedAt: Date.now() };
 }
 
 async function invalidateSessionAfterAuthRejection(errorCode, headers) {
@@ -1210,7 +1255,9 @@ function respondWithLiveBusFailure(res, {
     : errorCode;
   const cachedVehicles = telemetryEngine.getLiveVehicles();
   const summary = telemetryEngine.getSummary();
-  const hasRealCache = cachedVehicles.length > 0 && summary.lastUpdated !== null;
+  const lastUpdatedMs = summary.lastUpdated ? Date.parse(summary.lastUpdated) : 0;
+  const cacheAgeMs = Number.isFinite(lastUpdatedMs) && lastUpdatedMs > 0 ? Date.now() - lastUpdatedMs : Infinity;
+  const hasRealCache = cachedVehicles.length > 0 && cacheAgeMs <= 15 * 60 * 1000;
   const timestamp = new Date().toISOString();
 
   if (hasRealCache) {

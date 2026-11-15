@@ -34,6 +34,9 @@ function createMockRedis({ readbackOverride } = {}) {
     if (command[0] === "SET") {
       records.set(command[1], command[2]);
       result = "OK";
+    } else if (command[0] === "EVAL") {
+      records.set(command[3], command[4]);
+      result = "OK";
     } else if (command[0] === "GET") {
       result = readbackOverride ?? records.get(command[1]) ?? null;
     }
@@ -89,9 +92,9 @@ test("migration writes through Redis store and verifies read-back", async () => 
       "REDIS_WRITE_SUCCESS=true",
       "REDIS_READBACK_MATCH=true",
     ]);
-    assert.deepEqual(redis.commands.map(([command]) => command), ["SET", "GET"]);
-    assert.equal(redis.commands[0][1], "jbl:jctsl:session");
-    assert.deepEqual(JSON.parse(redis.commands[0][2]), testSession);
+    assert.deepEqual(redis.commands.map(([command]) => command), ["EVAL", "GET"]);
+    assert.equal(redis.commands[0][3], "jbl:jctsl:session");
+    assert.deepEqual(JSON.parse(redis.commands[0][4]), testSession);
     assert.equal(await fs.readFile(file.sessionFile, "utf8"), originalContents);
     assert.equal(JSON.stringify(output).includes(testSession.authToken), false);
     assert.equal(JSON.stringify(output).includes(testSession.userId), false);
@@ -183,7 +186,7 @@ test("Redis read-back failure fails without exposing provider response", async (
       fetchImpl: async (_url, options) => {
         const command = JSON.parse(options.body);
         commands.push(command[0]);
-        if (command[0] === "SET") {
+        if (command[0] === "SET" || command[0] === "EVAL") {
           return { ok: true, json: async () => ({ result: "OK" }) };
         }
         return {
@@ -195,7 +198,7 @@ test("Redis read-back failure fails without exposing provider response", async (
     });
 
     assert.equal(success, false);
-    assert.deepEqual(commands, ["SET", "GET"]);
+    assert.deepEqual(commands, ["EVAL", "GET"]);
     assert.deepEqual(output, [
       "LOCAL_SESSION_VALID=true",
       "REDIS_CONFIG_VALID=true",
