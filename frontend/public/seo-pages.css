@@ -67,6 +67,9 @@ html {
 }
 
 body {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
   margin: 0;
   padding: 0;
   color: var(--jbl-text-body);
@@ -182,6 +185,7 @@ button:focus-visible {
 .seo-nav {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
@@ -204,6 +208,56 @@ button:focus-visible {
   color: var(--jbl-pink-800);
   background: var(--jbl-pink-100);
   font-weight: 700;
+}
+
+.seo-nav-explore {
+  position: relative;
+}
+
+.seo-nav-explore summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.seo-nav-explore summary::-webkit-details-marker {
+  display: none;
+}
+
+.seo-nav-explore[open] summary {
+  color: var(--jbl-pink-800);
+  background: var(--jbl-pink-100);
+}
+
+.seo-nav-explore-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 20;
+  display: grid;
+  min-width: 210px;
+  gap: 3px;
+  padding: 8px;
+  border: 1px solid var(--jbl-border);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: var(--jbl-shadow-md);
+}
+
+.seo-nav-explore-menu a {
+  min-height: 40px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  color: var(--jbl-text-body);
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.seo-nav-explore-menu a:hover {
+  background: var(--jbl-pink-50);
+  color: var(--jbl-pink-700);
 }
 
 .seo-header-cta {
@@ -239,6 +293,8 @@ button:focus-visible {
    4. Page Layout Container
    -------------------------------------------------------------------------- */
 .seo-page-main {
+  flex: 1;
+  width: 100%;
   max-width: 1200px;
   margin: 32px auto 80px;
   padding: 0 24px;
@@ -1093,7 +1149,7 @@ button:focus-visible {
   max-width: 1200px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: 1.4fr 1fr 1fr;
+  grid-template-columns: 1.4fr repeat(3, 1fr);
   gap: 48px;
   margin-bottom: 40px;
 }
@@ -1235,9 +1291,14 @@ button:focus-visible {
   .seo-nav {
     order: 3;
     width: 100%;
-    justify-content: center;
+    justify-content: flex-start;
     padding-top: 8px;
     border-top: 1px solid #fce7f3;
+  }
+
+  .seo-nav-explore-menu {
+    right: auto;
+    left: 0;
   }
 
   .seo-page-main {
@@ -1306,6 +1367,10 @@ button:focus-visible {
   .seo-nav-link {
     padding: 6px 10px;
     font-size: 0.8rem;
+  }
+
+  .seo-nav {
+    gap: 2px;
   }
 
   .seo-header-cta {

@@ -1,4 +1,4 @@
-const DEFAULT_PRODUCTION_API_BASE = "https://jaipur-bus-live-5nvg.vercel.app";
+const DEFAULT_PRODUCTION_API_BASE = "https://jaipur-bus-live.vercel.app";
 const env = import.meta.env || {};
 
 export function resolveApiBaseUrl(configuredBase, isDevelopment) {

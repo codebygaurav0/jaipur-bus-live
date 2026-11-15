@@ -1,5 +1,27 @@
 {
   "regions": ["bom1"],
+  "redirects": [
+    {
+      "source": "/jaipur-metro-guide",
+      "destination": "/metro",
+      "permanent": true
+    },
+    {
+      "source": "/jaipur-metro-guide/(.*)",
+      "destination": "/metro",
+      "permanent": true
+    },
+    {
+      "source": "/pages/jaipur-metro-guide",
+      "destination": "/metro",
+      "permanent": true
+    },
+    {
+      "source": "/pages/jaipur-metro-guide/(.*)",
+      "destination": "/metro",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
       "source": "/api/(.*)",

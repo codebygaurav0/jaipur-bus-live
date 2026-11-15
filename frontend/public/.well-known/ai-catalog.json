@@ -10,7 +10,7 @@
       "identifier": "urn:air:jaipur-bus-live.web.app:api:live-buses",
       "displayName": "JCTSL Live Bus Telemetry API",
       "type": "application/json",
-      "url": "https://jaipur-bus-live-5nvg.vercel.app/api/live-buses",
+      "url": "https://jaipur-bus-live.vercel.app/api/live-buses",
       "description": "Real-time GPS coordinates, vehicle bearing, speed, and status for active JCTSL city buses.",
       "representativeQueries": [
         "Where is bus 6A right now in Jaipur?",
@@ -22,7 +22,7 @@
       "identifier": "urn:air:jaipur-bus-live.web.app:api:routes",
       "displayName": "Jaipur Bus Routes Directory",
       "type": "application/json",
-      "url": "https://jaipur-bus-live-5nvg.vercel.app/api/routes",
+      "url": "https://jaipur-bus-live.vercel.app/api/routes",
       "description": "Directory of 54 active transit routes with ordered stop sequences and terminals.",
       "representativeQueries": [
         "What route does bus AC-7 take in Jaipur?",
@@ -34,7 +34,7 @@
       "identifier": "urn:air:jaipur-bus-live.web.app:api:bus-stops",
       "displayName": "Jaipur Bus Stops Catalog",
       "type": "application/json",
-      "url": "https://jaipur-bus-live-5nvg.vercel.app/api/bus-stops",
+      "url": "https://jaipur-bus-live.vercel.app/api/bus-stops",
       "description": "Complete geo-referenced catalog of 360+ verified bus stops across Jaipur.",
       "representativeQueries": [
         "Find the nearest bus stop to Jaipur Airport",

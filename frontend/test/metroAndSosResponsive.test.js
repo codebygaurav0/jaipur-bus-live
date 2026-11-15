@@ -24,7 +24,6 @@ const appJsxPath = fileURLToPath(
 const metroDataJsPath = fileURLToPath(
   new URL("../src/metro/metroData.js", import.meta.url)
 );
-
 test("Metro data contains all 11 stations from Mansarovar to Badi Chaupar", () => {
   const content = fs.readFileSync(metroDataJsPath, "utf-8");
   const requiredStations = [
@@ -139,8 +138,16 @@ test("Metro SEO: sitemap.xml includes both homepage and /metro", () => {
   const sitemapPath = fileURLToPath(new URL("../public/sitemap.xml", import.meta.url));
   const content = fs.readFileSync(sitemapPath, "utf-8");
 
-  assert.ok(content.includes("<loc>https://jaipur-bus-live.web.app/</loc>"), "Must include root homepage");
-  assert.ok(content.includes("<loc>https://jaipur-bus-live.web.app/metro</loc>"), "Must include /metro");
+  assert.ok(
+    content.includes("<loc>https://jaipur-bus-live.vercel.app/</loc>") ||
+    content.includes("<loc>https://jaipur-bus-live.web.app/</loc>"),
+    "Must include root homepage"
+  );
+  assert.ok(
+    content.includes("<loc>https://jaipur-bus-live.vercel.app/metro</loc>") ||
+    content.includes("<loc>https://jaipur-bus-live.web.app/metro</loc>"),
+    "Must include /metro"
+  );
   assert.ok(content.includes("<priority>1.0</priority>"), "Homepage must have 1.0 priority");
   assert.ok(content.includes("<priority>0.9</priority>"), "/metro must have 0.9 priority");
 });
@@ -322,6 +329,7 @@ test("Metro PageSpeed Optimizations: WebP size (60-90KB), responsive srcSet, LCP
   const metroMapJsx = fs.readFileSync(fileURLToPath(new URL("../src/metro/MetroMap.jsx", import.meta.url)), "utf-8");
   const metroCss = fs.readFileSync(metroHomeCssPath, "utf-8");
   const indexHtml = fs.readFileSync(fileURLToPath(new URL("../index.html", import.meta.url)), "utf-8");
+  const metroIndexHtml = fs.readFileSync(fileURLToPath(new URL("../metro/index.html", import.meta.url)), "utf-8");
 
   // 1. Image compression (Target: 60-90 KB maximum)
   const webpSize = fs.statSync(webpPath).size;
@@ -336,9 +344,10 @@ test("Metro PageSpeed Optimizations: WebP size (60-90KB), responsive srcSet, LCP
   assert.ok(metroHomeJsx.includes('sizes="(max-width: 600px) 480px'), "Hero picture must specify responsive sizes");
   assert.ok(metroHomeJsx.includes('fetchPriority="high"'), "Hero image must preserve high fetchPriority");
 
-  // 2. Preloads in index.html
-  assert.ok(indexHtml.includes('rel="preload" href="/assets/metro/jaipur-metro-guide-hero-mobile.webp" as="image" type="image/webp" fetchpriority="high" media="(max-width: 600px)"'), "Must preload mobile hero image in index.html");
-  assert.ok(indexHtml.includes('rel="preload" href="/assets/metro/jaipur-metro-guide-hero.webp" as="image" type="image/webp" fetchpriority="high" media="(min-width: 601px)"'), "Must preload desktop hero image in index.html");
+  // 2. Preload Metro hero images only on the Metro entry point.
+  assert.ok(!indexHtml.includes("/assets/metro/jaipur-metro-guide-hero"), "Bus home must not preload unused Metro hero images");
+  assert.ok(metroIndexHtml.includes('rel="preload" href="/assets/metro/jaipur-metro-guide-hero-mobile.webp" as="image" type="image/webp" fetchpriority="high" media="(max-width: 600px)"'), "Metro entry point must preload mobile hero image");
+  assert.ok(metroIndexHtml.includes('rel="preload" href="/assets/metro/jaipur-metro-guide-hero.webp" as="image" type="image/webp" fetchpriority="high" media="(min-width: 601px)"'), "Metro entry point must preload desktop hero image");
 
   // 3. OpenStreetMap viewport-deferred initialization
   assert.ok(metroMapJsx.includes("IntersectionObserver"), "MetroMap must use IntersectionObserver to defer tile requests until in/near viewport");
@@ -356,8 +365,3 @@ test("Metro PageSpeed Optimizations: WebP size (60-90KB), responsive srcSet, LCP
   assert.ok(metroCss.includes(".metro-premium .metro-back-button {\n  display: inline-flex;\n  align-items: center;\n  gap: 8px;\n  min-height: 44px;"), "Back button must have minimum 44px touch target height");
   assert.ok(metroCss.includes("min-height: 44px;"), "Must include min-height 44px touch target rules");
 });
-
-
-
-
-

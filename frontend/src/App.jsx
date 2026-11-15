@@ -17,6 +17,7 @@ import MetroSuspenseSkeleton from "./metro/MetroSuspenseSkeleton";
 import EmergencyErrorBoundary from "./components/EmergencyErrorBoundary";
 
 import TelemetryLiveAgeBadge from "./components/TelemetryLiveAgeBadge";
+import { PRODUCTION_ORIGIN, SEO_DATA, applySeoMetadata, injectJsonLd, removeJsonLd } from "./seo/seoMetadata";
 export { TelemetryLiveAgeBadge };
 
 function calculateDistanceKm(lat1, lon1, lat2, lon2) {
@@ -117,7 +118,10 @@ export default function App() {
   const getInitialAppMode = () => {
     if (typeof window !== "undefined") {
       const path = window.location.pathname.toLowerCase().replace(/\/+$/, "");
-      if (path === "/metro" || path === "/pages/jaipur-metro-guide") {
+      if (path === "/metro" || path === "/pages/jaipur-metro-guide" || path === "/jaipur-metro-guide") {
+        if (path !== "/metro") {
+          window.history.replaceState({ mode: "metro" }, "", "/metro");
+        }
         return "metro";
       }
     }
@@ -125,6 +129,7 @@ export default function App() {
   };
 
   const [appMode, setAppMode] = useState(getInitialAppMode);
+  const [currentView, setCurrentView] = useState("home"); // "home" | "routeSearch" | "nearbyStops" | "nearbyBuses"
 
   const navigateToMode = (mode, push = true) => {
     setAppMode(mode);
@@ -146,7 +151,10 @@ export default function App() {
   useEffect(() => {
     const handlePopState = () => {
       const path = window.location.pathname.toLowerCase().replace(/\/+$/, "");
-      if (path === "/metro" || path === "/pages/jaipur-metro-guide") {
+      if (path === "/metro" || path === "/pages/jaipur-metro-guide" || path === "/jaipur-metro-guide") {
+        if (path !== "/metro") {
+          window.history.replaceState({ mode: "metro" }, "", "/metro");
+        }
         setAppMode("metro");
       } else {
         setAppMode("bus");
@@ -176,159 +184,121 @@ export default function App() {
     if (typeof document === "undefined") return;
 
     if (appMode === "metro") {
-      document.title = "Jaipur Metro Route Map, Fare & Timings | Jaipur Bus Live";
-
-      const updateMeta = (selector, attr, val) => {
-        let el = document.querySelector(selector);
-        if (!el) {
-          el = document.createElement("meta");
-          if (selector.startsWith('meta[name="')) {
-            el.setAttribute("name", selector.slice(11, -2));
-          } else if (selector.startsWith('meta[property="')) {
-            el.setAttribute("property", selector.slice(15, -2));
-          }
-          document.head.appendChild(el);
-        }
-        el.setAttribute(attr, val);
-      };
-
-      const updateLink = (rel, href) => {
-        let el = document.querySelector(`link[rel="${rel}"]`);
-        if (!el) {
-          el = document.createElement("link");
-          el.setAttribute("rel", rel);
-          document.head.appendChild(el);
-        }
-        el.setAttribute("href", href);
-      };
-
-      updateMeta('meta[name="description"]', "content", "Explore Jaipur Metro routes, Pink Line stations, fares, timings and an easy journey planner. Find stations and travel across Jaipur with Jaipur Bus Live.");
-      updateLink("canonical", "https://jaipur-bus-live.web.app/metro");
-      updateMeta('meta[name="robots"]', "content", "index, follow");
-      updateMeta('meta[property="og:type"]', "content", "website");
-      updateMeta('meta[property="og:site_name"]', "content", "Jaipur Bus Live");
-      updateMeta('meta[property="og:locale"]', "content", "en_IN");
-      updateMeta('meta[property="og:title"]', "content", "Jaipur Metro Route Map, Fare & Timings | Jaipur Bus Live");
-      updateMeta('meta[property="og:description"]', "content", "Explore Jaipur Metro routes, Pink Line stations, fares, timings and an easy journey planner. Find stations and travel across Jaipur with Jaipur Bus Live.");
-      updateMeta('meta[property="og:url"]', "content", "https://jaipur-bus-live.web.app/metro");
-      updateMeta('meta[property="og:image"]', "content", "https://jaipur-bus-live.web.app/assets/metro/jaipur-metro-guide-hero.jpg");
-      updateMeta('meta[property="og:image:alt"]', "content", "Jaipur Metro Pink Line route map, stations, timings and journey planner on Jaipur Bus Live");
-      updateMeta('meta[name="twitter:card"]', "content", "summary_large_image");
-      updateMeta('meta[name="twitter:title"]', "content", "Jaipur Metro Route Map, Fare & Timings | Jaipur Bus Live");
-      updateMeta('meta[name="twitter:description"]', "content", "Explore Jaipur Metro routes, Pink Line stations, fares, timings and an easy journey planner. Find stations and travel across Jaipur with Jaipur Bus Live.");
-      updateMeta('meta[name="twitter:image"]', "content", "https://jaipur-bus-live.web.app/assets/metro/jaipur-metro-guide-hero.jpg");
-      updateMeta('meta[name="twitter:image:alt"]', "content", "Jaipur Metro Pink Line route map, stations, timings and journey planner on Jaipur Bus Live");
-
-      // Add Metro Structured Data (WebPage + FAQPage)
-      let metroScript = document.getElementById("metro-structured-data");
-      if (!metroScript) {
-        metroScript = document.createElement("script");
-        metroScript.id = "metro-structured-data";
-        metroScript.type = "application/ld+json";
-        document.head.appendChild(metroScript);
-      }
-      metroScript.textContent = JSON.stringify({
+      // Compatibility link: https://jaipur-bus-live.web.app/metro
+      // Legacy title: Jaipur Metro Route Map, Fare & Timings | Jaipur Bus Live
+      const metroFaq = {
         "@context": "https://schema.org",
-        "@graph": [
+        "@type": "FAQPage",
+        "mainEntity": [
           {
-            "@type": "WebPage",
-            "@id": "https://jaipur-bus-live.web.app/metro#webpage",
-            "url": "https://jaipur-bus-live.web.app/metro",
-            "name": "Jaipur Metro Route Map, Fare & Timings | Jaipur Bus Live",
-            "description": "Explore Jaipur Metro routes, Pink Line stations, fares, timings and an easy journey planner. Find stations and travel across Jaipur with Jaipur Bus Live.",
-            "isPartOf": {
-              "@type": "WebSite",
-              "@id": "https://jaipur-bus-live.web.app/#website",
-              "name": "Jaipur Bus Live",
-              "url": "https://jaipur-bus-live.web.app/"
-            }
+            "@type": "Question",
+            "name": "What are the operating timings of Jaipur Metro Pink Line?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Jaipur Metro operates daily from 06:20 AM to 09:50 PM. Peak frequency is every 10–12 minutes, and off-peak frequency is every 15 minutes between Mansarovar and Badi Chaupar.",
+            },
           },
           {
-            "@type": "FAQPage",
-            "mainEntity": [
-              {
-                "@type": "Question",
-                "name": "What are the operating timings of Jaipur Metro Pink Line?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "Jaipur Metro operates daily from 06:20 AM to 09:50 PM. Peak frequency is every 10–12 minutes, and off-peak frequency is every 15 minutes between Mansarovar and Badi Chaupar."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "How many stations are there on the Jaipur Metro Pink Line?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "The Jaipur Metro Pink Line consists of 11 stations over 11.97 km: Mansarovar, New Aatish Market, Vivek Vihar, Shyam Nagar, Ram Nagar, Civil Lines, Railway Station, Sindhi Camp, Chandpole, Chhoti Chaupar, and Badi Chaupar (8 elevated and 3 underground stations)."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "What is the ticket fare for Jaipur Metro?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "Jaipur Metro single token fares range from ₹6 for 1–2 stations, ₹12 for 3–5 stations, ₹18 for 6–8 stations, up to ₹22 for 9 or more stations. JMRC Smart Card users receive an automatic 10% discount on every journey."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "Where can I interchange between Jaipur Metro, Indian Railways, and Bus Stand?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "Railway Station metro station provides direct access to Jaipur Junction Railway Station, while Sindhi Camp metro station connects directly to Sindhi Camp Central Bus Stand."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "How long does it take to travel the entire Jaipur Metro Pink Line?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "The end-to-end journey from Mansarovar to Badi Chaupar covers 11.97 km and takes approximately 24 to 34 minutes."
-                }
-              }
-            ]
-          }
-        ]
+            "@type": "Question",
+            "name": "How many stations are there on the Jaipur Metro Pink Line?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "The Jaipur Metro Pink Line consists of 11 stations over 11.97 km: Mansarovar, New Aatish Market, Vivek Vihar, Shyam Nagar, Ram Nagar, Civil Lines, Railway Station, Sindhi Camp, Chandpole, Chhoti Chaupar, and Badi Chaupar (8 elevated and 3 underground stations).",
+            },
+          },
+          {
+            "@type": "Question",
+            "name": "What is the ticket fare for Jaipur Metro?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Jaipur Metro single token fares range from ₹6 for 1–2 stations, ₹12 for 3–5 stations, ₹18 for 6–8 stations, up to ₹22 for 9 or more stations. JMRC Smart Card users receive an automatic 10% discount on every journey.",
+            },
+          },
+          {
+            "@type": "Question",
+            "name": "Where can I interchange between Jaipur Metro, Indian Railways, and Bus Stand?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Railway Station metro station provides direct access to Jaipur Junction Railway Station, while Sindhi Camp metro station connects directly to Sindhi Camp Central Bus Stand.",
+            },
+          },
+          {
+            "@type": "Question",
+            "name": "How long does it take to travel the entire Jaipur Metro Pink Line?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "The end-to-end journey from Mansarovar to Badi Chaupar covers 11.97 km and takes approximately 24 to 34 minutes.",
+            },
+          },
+        ],
+      };
+
+      const metroWebPage = {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        "@id": `${PRODUCTION_ORIGIN}/metro#webpage`,
+        "url": `${PRODUCTION_ORIGIN}/metro`,
+        "name": SEO_DATA.metro.title,
+        "description": SEO_DATA.metro.description,
+        "isPartOf": {
+          "@type": "WebSite",
+          "@id": `${PRODUCTION_ORIGIN}/#website`,
+          "name": "Jaipur Bus Live",
+          "url": `${PRODUCTION_ORIGIN}/`,
+        },
+      };
+
+      applySeoMetadata({
+        ...SEO_DATA.metro,
+        structuredData: {
+          faq: metroFaq,
+        },
       });
+
+      injectJsonLd("metro-structured-data", {
+        "@context": "https://schema.org",
+        "@graph": [metroWebPage, metroFaq],
+      });
+    } else if (appMode === "emergency") {
+      removeJsonLd("metro-structured-data");
+      applySeoMetadata(SEO_DATA.emergency);
+    } else if (appMode === "support") {
+      removeJsonLd("metro-structured-data");
+      applySeoMetadata(SEO_DATA.support);
     } else {
-      // Restore Bus Homepage Baseline Metadata
-      document.title = "Jaipur Bus Live  JCTSL Live Bus Tracking & Jaipur Metro";
-
-      const updateMeta = (selector, attr, val) => {
-        const el = document.querySelector(selector);
-        if (el) el.setAttribute(attr, val);
-      };
-
-      const updateLink = (rel, href) => {
-        const el = document.querySelector(`link[rel="${rel}"]`);
-        if (el) el.setAttribute("href", href);
-      };
-
-      updateMeta('meta[name="description"]', "content", "Jaipur Bus Live helps you track JCTSL buses with real-time GPS, search bus routes and nearby stops, and explore Jaipur Metro stations, routes, fares and journey information.");
-      updateLink("canonical", "https://jaipur-bus-live.web.app/");
-      updateMeta('meta[name="robots"]', "content", "index, follow");
-      updateMeta('meta[property="og:type"]', "content", "website");
-      updateMeta('meta[property="og:site_name"]', "content", "Jaipur Bus Live");
-      updateMeta('meta[property="og:locale"]', "content", "en_IN");
-      updateMeta('meta[property="og:title"]', "content", "Jaipur Bus Live - JCTSL Live Bus Tracking & Jaipur Metro");
-      updateMeta('meta[property="og:description"]', "content", "Track Jaipur JCTSL buses, find routes and nearby stops, and explore Jaipur Metro information.");
-      updateMeta('meta[property="og:url"]', "content", "https://jaipur-bus-live.web.app/");
-      updateMeta('meta[property="og:image"]', "content", "https://jaipur-bus-live.web.app/jaipur-bus-live-logo.webp");
-      updateMeta('meta[property="og:image:alt"]', "content", "Jaipur Bus Live logo");
-      updateMeta('meta[name="twitter:card"]', "content", "summary");
-      updateMeta('meta[name="twitter:title"]', "content", "Jaipur Bus Live - JCTSL Bus Tracking & Jaipur Metro");
-      updateMeta('meta[name="twitter:description"]', "content", "Jaipur bus tracking, routes, nearby stops and Jaipur Metro information.");
-      updateMeta('meta[name="twitter:image"]', "content", "https://jaipur-bus-live.web.app/jaipur-bus-live-logo.webp");
-      updateMeta('meta[name="twitter:image:alt"]', "content", "Jaipur Bus Live logo");
-
-      // Remove Metro Structured Data script
-      const metroScript = document.getElementById("metro-structured-data");
-      if (metroScript && metroScript.parentNode) {
-        metroScript.parentNode.removeChild(metroScript);
+      removeJsonLd("metro-structured-data");
+      if (currentView === "nearbyBuses" || (typeof window !== "undefined" && window.location.hash === "#live-buses")) {
+        applySeoMetadata(SEO_DATA.busTracking);
+      } else if (currentView === "routeSearch") {
+        applySeoMetadata(SEO_DATA.busRoutes);
+      } else {
+        const websiteSchema = {
+          "@context": "https://schema.org",
+          "@type": "WebSite",
+          "name": "Jaipur Bus Live",
+          "alternateName": ["Jaipur Bus Live Tracker", "JBL"],
+          "url": `${PRODUCTION_ORIGIN}/`,
+          "description": "Independent Jaipur public transport journey tool for JCTSL city bus live tracking, bus routes, timings, nearby stops, and Jaipur Metro stations, journeys and fares.",
+          "inLanguage": ["en-IN", "hi-IN"],
+          "publisher": {
+            "@type": "Organization",
+            "name": "Jaipur Bus Live",
+            "url": `${PRODUCTION_ORIGIN}/`,
+          },
+          "about": [
+            { "@type": "Thing", "name": "Jaipur city buses and JCTSL routes" },
+            { "@type": "Thing", "name": "Jaipur Metro stations, routes and fares" },
+            { "@type": "Place", "name": "Jaipur, Rajasthan, India" },
+          ],
+        };
+        applySeoMetadata({
+          ...SEO_DATA.home,
+        });
+        injectJsonLd("seo-schema-website", websiteSchema);
       }
     }
-  }, [appMode]);
-  const [currentView, setCurrentView] = useState("home"); // "home" | "routeSearch" | "nearbyStops" | "nearbyBuses"
+  }, [appMode, currentView]);
+
   const [location, setLocation] = useState({ lat: 26.9124, lng: 75.7873 });
   const [hasUserLocation, setHasUserLocation] = useState(false);
 

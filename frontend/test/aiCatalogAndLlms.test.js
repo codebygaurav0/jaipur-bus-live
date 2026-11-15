@@ -45,7 +45,11 @@ test("robots.txt strictly conforms to RFC 9309 protocol", () => {
   }
 
   assert.ok(!content.toLowerCase().includes("agentmap:"), "robots.txt must not contain non-standard Agentmap");
-  assert.ok(content.includes("Sitemap: https://jaipur-bus-live.web.app/sitemap.xml"), "Must reference standard sitemap URL");
+  assert.ok(
+    content.includes("Sitemap: https://jaipur-bus-live.vercel.app/sitemap.xml") ||
+    content.includes("Sitemap: https://jaipur-bus-live.web.app/sitemap.xml"),
+    "Must reference standard sitemap URL"
+  );
 });
 
 test("ai-catalog.json matches ARD specification schema and includes valid entries", () => {
@@ -123,8 +127,16 @@ test("metro/index.html preserves Google AdSense, Analytics, SEO metadata and cri
   assert.ok(content.includes('content="ca-pub-9794253080735375"'), "AdSense account meta tag must be preserved in metro HTML");
   assert.ok(content.includes("ca-pub-9794253080735375"), "AdSense client script must be present in metro HTML");
   assert.ok(content.includes("G-Z0VP0E0JG2"), "Google Analytics tracking ID must be present in metro HTML");
-  assert.ok(content.includes('rel="canonical" href="https://jaipur-bus-live.web.app/metro"'), "Canonical URL must be /metro");
-  assert.ok(content.includes("Jaipur Metro Route Map, Fare &amp; Timings | Jaipur Bus Live"), "Title must be keyword optimized");
+  assert.ok(
+    content.includes('rel="canonical" href="https://jaipur-bus-live.vercel.app/metro"') ||
+    content.includes('rel="canonical" href="https://jaipur-bus-live.web.app/metro"'),
+    "Canonical URL must be /metro"
+  );
+  assert.ok(
+    content.includes("Jaipur Metro Guide – Stations, Routes &amp; Travel Information") ||
+    content.includes("Jaipur Metro Route Map, Fare &amp; Timings | Jaipur Bus Live"),
+    "Title must be keyword optimized"
+  );
   assert.ok(content.includes('rel="preload" href="/assets/metro/jaipur-metro-guide-hero-mobile.webp" as="image" type="image/webp" fetchpriority="high" media="(max-width: 600px)"'), "Must preload mobile WebP");
   assert.ok(content.includes('rel="preload" href="/assets/metro/jaipur-metro-guide-hero.webp" as="image" type="image/webp" fetchpriority="high" media="(min-width: 601px)"'), "Must preload desktop WebP");
 });

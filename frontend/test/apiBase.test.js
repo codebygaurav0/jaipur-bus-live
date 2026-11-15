@@ -16,6 +16,6 @@ test("configured API base URLs are trimmed and normalized", () => {
 test("production defaults to the deployed backend origin", () => {
   assert.equal(
     resolveApiBaseUrl("", false),
-    "https://jaipur-bus-live-5nvg.vercel.app"
+    "https://jaipur-bus-live.vercel.app"
   );
 });
